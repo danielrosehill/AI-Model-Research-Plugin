@@ -111,6 +111,12 @@ The Hugging Face scripts (`hf-tasks.py`, `hf-hub.py`, `gated.py`) are stdlib-onl
 claude plugins install ai-model-research@danielrosehill
 ```
 
+## Complementary plugins
+
+- [`ai-eval`](https://github.com/danielrosehill/AI-Eval): Evaluate AI models for a real job, starting from start-eval: define the objective and workload, draw candidates from…
+- [`batch-inference`](https://github.com/danielrosehill/Batch-Inference): Batch inference for bulk LLM jobs across cloud and local backends: read OpenRouter's model lists, compare batch vs sync…
+- [`hebrew-ai-tools`](https://github.com/danielrosehill/Hebrew-AI-Tools): Hebrew AI builders' kit: Hebrew LLM evaluation, Hebrew dataset discovery, and a router to the Hebrew AI models,…
+
 ## License
 
 MIT

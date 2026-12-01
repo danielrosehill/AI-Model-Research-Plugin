@@ -4,7 +4,7 @@ An agent plugin for researching AI models: what exists, what each model supports
 
 | Source | CLI | Status |
 |---|---|---|
-| [OpenRouter](https://openrouter.ai) | `orexplorer` (`scripts/orexplorer.py`) | v1.1, 2026-11-14 |
+| [OpenRouter](https://openrouter.ai) | `orexplorer` (`scripts/orexplorer.py`) | v1.2, 2026-12-01 |
 | [Hugging Face Hub](https://huggingface.co) | `hubexplorer` (`scripts/hubexplorer.py`) | v1.0, 2026-11-14, from [HF-URLs](https://github.com/danielrosehill/HF-URLs) |
 
 > **Unofficial.** These CLIs aren't affiliated with OpenRouter or Hugging Face. They're for discovery and evaluation only: they never run inference and need no API key.
@@ -30,7 +30,8 @@ orexplorer models --batch --cap tools --cap structured --max-out 2 --table
 | `endpoints <id>` | Providers serving the model: price, quantization, context, uptime | `/api/v1/models/<id>/endpoints` |
 | `new --days N` | Models added recently | `/api/v1/models` |
 | `trending [--rising]` | Top 20 models by tokens this week, with week-on-week change | `openrouter.ai/rankings` ⚠ |
-| `benchmarks <agentic\|coding\|intelligence>` | Artificial Analysis scores as shown by OpenRouter | `openrouter.ai/rankings` ⚠ |
+| `benchmarks <intelligence\|vals>` | Artificial Analysis Intelligence Index or the Vals index, as shown by OpenRouter (`agentic` and `coding` map to the Intelligence Index since the payload change of 2026-12-01) | `openrouter.ai/rankings` ⚠ |
+| `writing [longform\|creative]` | EQ-Bench Longform v3 (0-100, slop, repetition) or Creative Writing v3 (Elo), joined to OpenRouter ids and live prices; `--matched`, `--max-out`, `--est-in/--est-out` | `eqbench.com/*.js` ⚠ |
 | `performance` | p50 throughput and latency per model, plus the fastest provider | `openrouter.ai/rankings` ⚠ |
 | `stats` | Catalogue size and models per author | `/api/v1/models` |
 | `batch [terms]` | Every model with a `:batch` variant: batch vs sync price, which is cheaper at the job's token mix, `--dearer-only` | `/api/v1/models` |
@@ -75,6 +76,7 @@ hubexplorer values apps | sorts | rules | info
 | `or-compare-models` | Head-to-head comparison of 2+ models |
 | `or-evaluate-model` | Deep evaluation: catalogue, providers, benchmarks, model card, licence |
 | `or-research-models` | Open-ended exploration: themes, families, what's new, what's trending, fastest |
+| `or-model-radar` | One sweep before a bench or bulk run: new models, trending and rising, benchmark and writing boards, and a candidate list that keeps unrated new models in |
 | `or-cost-projection` | Workload cost (requests × tokens) on one or more models |
 | `or-find-alternative` | Cheaper or similar alternatives to a reference model, with trade-offs |
 

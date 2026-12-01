@@ -14,13 +14,18 @@ Sources (checked 2026-11-14):
       undocumented. The page embeds react-query state in its Next.js flight payload with
       queryKeys ["rankings","models",{"view":"week"}], ["rankings","benchmarks"] and
       ["rankings","performance"]. If OpenRouter changes the page, these three commands break
-      and report it; the catalogue commands don't depend on it.
+      and report it; the catalogue commands don't depend on it. Payload change 2026-12-01: benchmarks
+      now holds aaData.intelligenceIndex and valsIndex only.
+  GET https://eqbench.com/creative_writing_longform.js, creative_writing.js    writing (EQ-Bench boards,
+      a CSV template literal leaderboardDataLongformV3 / leaderboardDataCreativeWritingV3; added 2026-12-01).
 
 Not affiliated with OpenRouter.
 """
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
 import os
 import re
@@ -30,7 +35,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.1"
+VERSION = "1.2"
 BASE = "https://openrouter.ai"
 UA = {"User-Agent": f"orexplorer/{VERSION}", "Accept": "application/json"}
 CACHE = Path(os.environ.get("OREXPLORER_CACHE", Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "orexplorer"))
@@ -455,19 +460,59 @@ def cmd_trending(a):
 
 
 def cmd_benchmarks(a):
+    """Benchmark tables embedded in /rankings. Payload as of 2026-12-01: aaData.intelligenceIndex (Artificial Analysis Intelligence
+    Index, a list), aaData.categoryKeys (names only, no scores), valsIndex.models (Vals index); the older per-category aaData lists
+    (agentic, coding, intelligence) are gone. Old names map to what still exists."""
     b = rankings().get("benchmarks") or {}
-    aa = {k: v for k, v in (b.get("aaData") or {}).items() if isinstance(v, list)}
+    aa = {k: v for k, v in (b.get("aaData") or {}).items() if isinstance(v, list) and v and isinstance(v[0], dict)}
+    vals = (b.get("valsIndex") or {}).get("models")
+    if isinstance(vals, list): aa["vals"] = vals
+    alias = {"intelligence": "intelligenceIndex", "agentic": "intelligenceIndex", "coding": "intelligenceIndex"}
+    cat = alias.get(a.category, a.category) if a.category not in aa else a.category
     if a.list or not a.category:
-        emit({"categories": sorted(aa), "source": "Artificial Analysis via openrouter.ai/rankings"}, a)
+        emit({"categories": sorted(aa), "aliases": alias, "source": "Artificial Analysis and Vals via openrouter.ai/rankings"}, a)
         return
-    if a.category not in aa:
+    if cat not in aa:
         die(f"unknown category {a.category!r}; have: {', '.join(sorted(aa))}")
     idx = slug_index(catalogue())
-    rows = [{"rank": i, "id": idx.get(x.get("permaslug"), x.get("heuristic_openrouter_slug") or x.get("permaslug")),
-             "name": x.get("aa_name"), "score": x.get("score")}
-            for i, x in enumerate(aa[a.category], 1)]
+    rows = [{"rank": i, "id": x.get("openrouter_slug") or idx.get(x.get("permaslug"), x.get("heuristic_openrouter_slug") or x.get("permaslug")),
+             "name": x.get("aa_name") or x.get("vals_model_label"), "score": x.get("score")}
+            for i, x in enumerate(sorted(aa[cat], key=lambda r: -(r.get("score") or 0)), 1)]
     rows = rows[: a.limit] if a.limit else rows
     emit(rows, a, ["rank", "id", "score", "name"])
+
+
+def cmd_writing(a):
+    """EQ-Bench writing leaderboards (eqbench.com, by Sam Paech), joined to OpenRouter ids and live prices. Boards are JS files with a CSV
+    template literal: creative_writing_longform.js leaderboardDataLongformV3 (score 0-100, 8-chapter novella, slop and repetition), and
+    creative_writing.js leaderboardDataCreativeWritingV3 (Elo). Matching is by normalised model name (author prefix and leading * dropped);
+    a model with no OpenRouter match is listed with id null unless --matched."""
+    board = {"longform": ("creative_writing_longform.js", "leaderboardDataLongformV3", "overall_score_100"),
+             "creative": ("creative_writing.js", "leaderboardDataCreativeWritingV3", "elo_score")}[a.board]
+    js = fetch(f"https://eqbench.com/{board[0]}", raw=True)
+    m = re.search(board[1] + r"\s*=\s*`([^`]*)`", js)
+    if not m: die(f"EQ-Bench page changed: {board[1]} not found in {board[0]}")
+    norm = lambda x: re.sub(r"[^a-z0-9]", "", x.lower().split("/")[-1].lstrip("*").split(":")[0])
+    byn = {}
+    for c in catalogue():
+        if ":" in c["id"]: continue
+        byn.setdefault(norm(c["id"]), c)
+    rows = []
+    for r in csv.DictReader(io.StringIO(m.group(1).strip())):
+        c = byn.get(norm(r["model_name"]))
+        if a.matched and not c: continue
+        pi, po = (per_m(c["pricing"].get("prompt")), per_m(c["pricing"].get("completion"))) if c else (None, None)
+        row = {"id": c["id"] if c else None, "board_name": r["model_name"].lstrip("*"), "score": float(r[board[2]]),
+               "slop": float(r["slop_score"]) if r.get("slop_score") else None, "repetition": float(r["repetition_score"]) if r.get("repetition_score") else None,
+               "input_per_m": pi, "output_per_m": po,
+               "created": time.strftime("%Y-%m-%d", time.gmtime(c["created"])) if c and c.get("created") else None}
+        if c and pi is not None and (a.est_in or a.est_out):
+            row["est_usd"] = round((a.est_in * pi + a.est_out * po) / 1e6, 4)
+        if a.max_out is not None and (po is None or po > a.max_out): continue
+        rows.append(row)
+    rows.sort(key=lambda r: -r["score"])
+    rows = rows[: a.limit] if a.limit else rows
+    emit(rows, a, ["score", "id", "input_per_m", "output_per_m", "est_usd", "slop", "repetition", "created", "board_name"])
 
 
 def cmd_performance(a):
@@ -589,6 +634,15 @@ def main(argv=None):
     t.add_argument("--rising", action="store_true", help="sort by week-on-week change instead of volume")
     t.add_argument("--limit", type=int, default=20)
     t.set_defaults(fn=cmd_trending)
+
+    w = sub.add_parser("writing", parents=[common], help="EQ-Bench writing leaderboards joined to OpenRouter ids and prices (eqbench.com)")
+    w.add_argument("board", nargs="?", default="longform", choices=["longform", "creative"])
+    w.add_argument("--matched", action="store_true", help="only models OpenRouter serves")
+    w.add_argument("--max-out", type=float, help="max output US$/1M tokens")
+    w.add_argument("--est-in", type=int, default=0, help="job input tokens, adds est_usd")
+    w.add_argument("--est-out", type=int, default=0, help="job output tokens, adds est_usd")
+    w.add_argument("--limit", type=int, default=30, help="0 = all (default 30)")
+    w.set_defaults(fn=cmd_writing)
 
     b = sub.add_parser("benchmarks", parents=[common], help="Artificial Analysis scores shown on /rankings")
     b.add_argument("category", nargs="?", help="e.g. intelligence; omit to list categories")

@@ -570,7 +570,7 @@ def size_arg(v):
 
 
 def search(kind, words, filters, task=None, sort="downloads", limit=20, max_params=None):
-    # Traps (custom-model-planning/references/hub-search-recipes.md, re-checked 2026-10-25):
+    # Traps (ai-model-development/references/hub-search-recipes.md, re-checked 2026-10-25):
     # on models a language is a bare tag (filter=en), on datasets it is language:en;
     # num_parameters does not bound size, so max_params is applied here from safetensors.total.
     q = [("sort", sort), ("direction", "-1"), ("limit", str(limit if not max_params else min(limit * 5, 100)))]
